@@ -215,6 +215,64 @@ describe("TaskAddHandler", () => {
     });
   });
 
+  describe("buildSuccessResponse", () => {
+    const captureDate = () => {
+      let dateParam: string | undefined;
+      (translationHandlerMock.translateCommon as jest.Mock).mockImplementation(
+        (_lang: Locale, key: string, params?: Record<string, string>) => {
+          if (key === "add-task.success" || key === "add-task.actions.subtask.success") {
+            dateParam = params?.date;
+          }
+          return "ok";
+        },
+      );
+      return () => dateParam;
+    };
+
+    const taskWithDue = (date: string): Task => ({
+      content: "Buy groceries",
+      url: "https://todoist.com/task/123",
+      projectId: "proj-1",
+      due: {
+        date,
+        string: "May 21",
+        isRecurring: false,
+        timezone: null,
+        datetime: null,
+      },
+    }) as unknown as Task;
+
+    it("should show the time when the due date has one", () => {
+      // Arrange
+      const getDate = captureDate();
+
+      // Act
+      handler.buildSuccessResponse(
+        taskWithDue("2026-05-21T14:30:00"),
+        language,
+        mockComponentIdBuilder,
+      );
+
+      // Assert
+      expect(getDate()).toMatch(/^<t:\d+:f>$/);
+    });
+
+    it("should show only the date for an all-day due date", () => {
+      // Arrange
+      const getDate = captureDate();
+
+      // Act
+      handler.buildSuccessResponse(
+        taskWithDue("2026-05-21"),
+        language,
+        mockComponentIdBuilder,
+      );
+
+      // Assert
+      expect(getDate()).toMatch(/^<t:\d+:D>$/);
+    });
+  });
+
   describe("addToTodoist", () => {
     it("should create a task and reply with success", async () => {
       // Arrange
