@@ -115,6 +115,8 @@
       "page": "Page {{current}}/{{total}}",
       "noTasks": "{{i}} Vous n'avez aucune tâche active. Utilisez {{addCommand}} pour en créer une !",
       "noTasksForFilter": "{{i}} Aucune tâche pour cette période.",
+      "subtask": "{{count}} sous-tâche",
+      "subtasks": "{{count}} sous-tâches",
       "fetchError": "{{x}} Une erreur est survenue lors de la récupération de vos tâches. Veuillez réessayer.",
       "sections": {
         "overdue": "En retard",
