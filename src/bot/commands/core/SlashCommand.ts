@@ -39,6 +39,12 @@ export abstract class SlashCommand extends RegisterableBaseCommand {
    */
   protected subcommands?: SubCommand[];
 
+  /**
+   * The Discord ID of this command, kept once a mention has fetched it so
+   * later mentions do not call the API again. Null until then.
+   */
+  private commandId: string | null = null;
+
   constructor(
     client: Tickly,
     todoistClient: TodoistApiClient,
@@ -103,6 +109,16 @@ export abstract class SlashCommand extends RegisterableBaseCommand {
         ...(localizedOptions ?? []),
       ]) as CommandData["options"],
     };
+  }
+
+  /** @returns the cached Discord command ID, or null if it was never fetched */
+  public getCommandId(): string | null {
+    return this.commandId;
+  }
+
+  /** Stores the Discord command ID so later mentions skip the API fetch */
+  public setCommandId(commandId: string | null): void {
+    this.commandId = commandId;
   }
 
   /** @returns the subcommands of this command */

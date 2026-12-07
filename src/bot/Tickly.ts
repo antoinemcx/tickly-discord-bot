@@ -199,11 +199,23 @@ export class Tickly extends Client {
       return mention;
     }
 
+    const rootName = commandName.split(" ")[0];
+    const slashCommand = this.commandHandler.getSlashCommands().get(rootName);
+    // A guild can have its own copy of a command with a different ID, so the
+    // cached ID only answers lookups that do not name a guild.
+    const cacheable = guildId === undefined;
+    const cachedId = cacheable ? slashCommand?.getCommandId() : null;
+    if (cachedId) {
+      return `</${commandName}:${cachedId}>`;
+    }
+
     try {
       const commands = await this.application.commands.fetch({ guildId });
-      const command = commands.find(cmd =>
-        cmd.name === commandName.split(" ")[0]);
+      const command = commands.find(cmd => cmd.name === rootName);
       if (command) {
+        if (cacheable) {
+          slashCommand?.setCommandId(command.id);
+        }
         mention = `</${commandName}:${command.id}>`;
       }
     } catch {

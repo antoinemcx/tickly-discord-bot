@@ -281,6 +281,58 @@ describe("Tickly", () => {
         expect(result).toBe("</test:12345>");
       });
 
+      it("should cache the command ID and skip the next fetch", async () => {
+        // Arrange
+        const fetchMock = jest.fn().mockResolvedValue([
+          { id: "12345", name: "test" } as ApplicationCommand,
+        ]);
+        mockedBot.application = {
+          commands: { fetch: fetchMock },
+        } as unknown as Tickly["application"];
+        const slashCommand = {
+          getCommandId: jest.fn().mockReturnValue(null),
+          setCommandId: jest.fn(),
+        };
+        (mockedCommandHandler.getSlashCommands as jest.Mock).mockReturnValue(
+          new Map([["test", slashCommand]]),
+        );
+
+        // Act
+        const first = await mockedBot.getCommandMention("test");
+        slashCommand.getCommandId.mockReturnValue("12345");
+        const second = await mockedBot.getCommandMention("test");
+
+        // Assert
+        expect(first).toBe("</test:12345>");
+        expect(second).toBe("</test:12345>");
+        expect(slashCommand.setCommandId).toHaveBeenCalledWith("12345");
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+      });
+
+      it("should not use the cache for a guild lookup", async () => {
+        // Arrange
+        const fetchMock = jest.fn().mockResolvedValue([
+          { id: "99999", name: "test" } as ApplicationCommand,
+        ]);
+        mockedBot.application = {
+          commands: { fetch: fetchMock },
+        } as unknown as Tickly["application"];
+        const slashCommand = {
+          getCommandId: jest.fn().mockReturnValue("12345"),
+          setCommandId: jest.fn(),
+        };
+        (mockedCommandHandler.getSlashCommands as jest.Mock).mockReturnValue(
+          new Map([["test", slashCommand]]),
+        );
+
+        // Act
+        const result = await mockedBot.getCommandMention("test", "67890");
+
+        // Assert
+        expect(result).toBe("</test:99999>");
+        expect(slashCommand.setCommandId).not.toHaveBeenCalled();
+      });
+
       it("should retrieve commands with the correct guild ID when provided", async () => {
         // Arrange
         const mockCommand = { id: "12345", name: "test" } as ApplicationCommand;
