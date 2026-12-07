@@ -115,6 +115,8 @@
       "page": "Página {{current}}/{{total}}",
       "noTasks": "{{i}} No tienes tareas activas. ¡Usa {{addCommand}} para crear una!",
       "noTasksForFilter": "{{i}} No hay tareas para este período.",
+      "subtask": "{{count}} subtarea",
+      "subtasks": "{{count}} subtareas",
       "fetchError": "{{x}} Ocurrió un error al obtener tus tareas. Por favor, inténtalo de nuevo.",
       "sections": {
         "overdue": "Atrasadas",

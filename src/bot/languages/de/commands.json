@@ -115,6 +115,8 @@
       "page": "Seite {{current}}/{{total}}",
       "noTasks": "{{i}} Du hast keine aktiven Aufgaben. Verwende {{addCommand}}, um eine zu erstellen!",
       "noTasksForFilter": "{{i}} Keine Aufgaben für diesen Zeitraum.",
+      "subtask": "{{count}} Unteraufgabe",
+      "subtasks": "{{count}} Unteraufgaben",
       "fetchError": "{{x}} Beim Abrufen deiner Aufgaben ist ein Fehler aufgetreten. Bitte versuche es erneut.",
       "sections": {
         "overdue": "Überfällig",

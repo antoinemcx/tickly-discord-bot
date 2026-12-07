@@ -115,6 +115,8 @@
       "page": "Page {{current}}/{{total}}",
       "noTasks": "{{i}} You have no active tasks. Use {{addCommand}} to create one!",
       "noTasksForFilter": "{{i}} No tasks for this period.",
+      "subtask": "{{count}} subtask",
+      "subtasks": "{{count}} subtasks",
       "fetchError": "{{x}} An error occurred while fetching your tasks. Please try again.",
       "sections": {
         "overdue": "Overdue",

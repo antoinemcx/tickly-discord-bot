@@ -15,6 +15,7 @@ function makeTask(overrides: Partial<{
   id: string;
   content: string;
   priority: number;
+  parentId: string | null;
   due: { date: string; string: string; datetime?: string | null } | null;
 }> = {}): Task {
   return {
@@ -159,6 +160,44 @@ describe("Upcoming Command", () => {
         const reply = (interaction.editReply as jest.Mock).mock.calls[0][0];
         expect(reply.flags).toBe(MessageFlags.IsComponentsV2);
         expect(Array.isArray(reply.components)).toBe(true);
+      });
+
+      it("should show how many subtasks a task has", async () => {
+        // Arrange
+        todoistClientMock.getUserApi = jest.fn().mockResolvedValue({});
+        const due = { date: localDateStr(3), string: "In 3 days" };
+        todoistClientMock.getActiveTasks = jest.fn().mockResolvedValue([
+          makeTask({ id: "task-1", content: "Parent", due }),
+          makeTask({ id: "sub-1", content: "Child 1", parentId: "task-1", due }),
+          makeTask({ id: "sub-2", content: "Child 2", parentId: "task-1", due }),
+        ]);
+        (clientMock.getTranslationHandler as jest.Mock).mockReturnValue({
+          translateCommand: (
+            _lang: Locale,
+            _cmd: string,
+            key: string,
+            params?: Record<string, string>,
+          ) => (params?.count ? `${params.count} ${key}` : key),
+          translateCommon: (_lang: Locale, key: string) => key,
+          getLocales: jest.fn().mockReturnValue([Locale.EnglishUS]),
+          getDefaultLocale: jest.fn().mockReturnValue(Locale.EnglishUS),
+          getCommandDescriptions: jest.fn().mockReturnValue({ [Locale.EnglishUS]: "description" }),
+          getCommandNames: jest.fn().mockReturnValue({}),
+        });
+
+        // Act
+        await command.execute(interaction as any, language);
+
+        // Assert
+        const containerJson
+          = (interaction.editReply as jest.Mock).mock.calls[0][0].components[0].toJSON();
+        const texts = containerJson.components
+          .filter((c: any) => c.type === 10)
+          .map((c: any) => c.content)
+          .join("\n");
+        expect(texts).toContain("(2 subtasks)");
+        // The subtasks themselves are still listed as tasks.
+        expect(texts).toContain("Child 1");
       });
 
       it.each([

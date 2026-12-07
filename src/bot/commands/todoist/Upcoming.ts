@@ -51,6 +51,9 @@ export default class Upcoming extends SubCommand {
   private static readonly NEXT_PAGE_ACTION = "next_page";
   private static readonly PREV_PAGE_ACTION = "prev_page";
 
+  /** Active subtasks per parent task, counted from the fetched task list. */
+  private readonly subtaskCounts = new Map<string, number>();
+
   /** Per-user navigation state. Keyed by Discord user ID. */
   private readonly navigationStates = new Map<string, { filter: UpcomingFilter; page: number }>();
 
@@ -108,6 +111,7 @@ export default class Upcoming extends SubCommand {
 
     try { // retrieve tasks
       const tasks = await this.todoistClient.getActiveTasks(userId, api);
+      this.countSubtasks(tasks);
       if (!tasks.length) {
         await interaction.editReply({
           content: this.translate(language, "noTasks", {
@@ -144,6 +148,7 @@ export default class Upcoming extends SubCommand {
     try {
       const api = await this.todoistClient.getUserApi(userId);
       const tasks = await this.todoistClient.getActiveTasks(userId, api);
+      this.countSubtasks(tasks);
       const categorized = this.categorizeTasks(tasks);
       this.sortTaskGroups(categorized);
       await this.applyView(interaction, language, categorized, filter, page);
@@ -298,7 +303,7 @@ export default class Upcoming extends SubCommand {
   ): void {
     if (filter !== UpcomingFilter.Today) { // simple list
       container.addTextDisplayComponents(td =>
-        td.setContent(pageTasks.map(t => this.formatTask(t, filter)).join("\n")));
+        td.setContent(pageTasks.map(t => this.formatTask(t, filter, language)).join("\n")));
       return;
     }
 
@@ -317,7 +322,7 @@ export default class Upcoming extends SubCommand {
       container.addTextDisplayComponents(td =>
         td.setContent(
           `**${this.translate(language, "sections.overdue")}**\n`
-          + overdue.map(t => this.formatTask(t, filter)).join("\n"),
+          + overdue.map(t => this.formatTask(t, filter, language)).join("\n"),
         ));
     }
     if (overdue.length && todayTasks.length) {
@@ -328,13 +333,28 @@ export default class Upcoming extends SubCommand {
       container.addTextDisplayComponents(td =>
         td.setContent(
           `**${this.translate(language, "sections.today")}**\n`
-          + todayTasks.map(t => this.formatTask(t, filter)).join("\n"),
+          + todayTasks.map(t => this.formatTask(t, filter, language)).join("\n"),
         ));
     }
   }
 
-  /** Formats a task with a priority emoji and a date if applicable */
-  private formatTask(task: Task, filter: UpcomingFilter): string {
+  /**
+   * Counts the active subtasks of each task, so a parent can show how many it
+   * has without another API call: the task list already holds every subtask,
+   * with its parent in parentId.
+   */
+  private countSubtasks(tasks: Task[]): void {
+    this.subtaskCounts.clear();
+    for (const task of tasks) {
+      const parentId = (task as Task & { parentId?: string | null }).parentId;
+      if (parentId) {
+        this.subtaskCounts.set(parentId, (this.subtaskCounts.get(parentId) ?? 0) + 1);
+      }
+    }
+  }
+
+  /** Formats a task with a priority emoji, its subtask count and a date if applicable */
+  private formatTask(task: Task, filter: UpcomingFilter, language: Locale): string {
     const emotes = this.client.getConfig().emotes;
     const priorityPrefix = task.priority > 1
       ? emotes.priorities[(5 - task.priority) as keyof typeof emotes.priorities] + " "
@@ -343,8 +363,18 @@ export default class Upcoming extends SubCommand {
       ? `${task.content.slice(0, TASK_TITLE_MAX_LENGTH)}…`
       : task.content;
 
+    const subtaskCount = this.subtaskCounts.get(task.id) ?? 0;
+    const subtaskLabel = subtaskCount > 0
+      ? ` (${this.translate(
+        language,
+        subtaskCount === 1 ? "subtask" : "subtasks",
+        { count: String(subtaskCount) },
+      )})`
+      : "";
+
     const dateStr = this.formatDueDate(task, filter);
-    return `- ${priorityPrefix}[${Tickly.escapeMarkdownLinkText(raw)}](${task.url})${dateStr ? ` · ${dateStr}` : ""}`;
+    return `- ${priorityPrefix}[${Tickly.escapeMarkdownLinkText(raw)}](${task.url})`
+      + `${subtaskLabel}${dateStr ? ` · ${dateStr}` : ""}`;
   }
 
   /**

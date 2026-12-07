@@ -115,6 +115,8 @@
       "page": "Strona {{current}}/{{total}}",
       "noTasks": "{{i}} Nie masz żadnych aktywnych zadań. Użyj {{addCommand}}, aby je stworzyć!",
       "noTasksForFilter": "{{i}} Brak zadań w tym okresie.",
+      "subtask": "{{count}} podzadanie",
+      "subtasks": "{{count}} podzadań",
       "fetchError": "{{x}} Wystąpił błąd podczas pobierania Twoich zadań. Spróbuj ponownie.",
       "sections": {
         "overdue": "Przeterminowane",
