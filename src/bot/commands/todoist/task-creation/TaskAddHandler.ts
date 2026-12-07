@@ -217,8 +217,12 @@ export class TaskAddHandler {
     componentIdBuilder: (action: string) => string,
     parentTaskName?: string,
   ): InteractionReplyOptions {
+    // Todoist sends a date-only value ("2026-05-21") for an all-day task and an
+    // ISO timestamp when the task has a time, so only ask for the time when
+    // there is one.
+    const hasDueTime = typeof task.due?.date === "string" && /T\d{2}:\d{2}/.test(task.due.date);
     const dateDisplay = task.due?.date
-      ? (Tickly.dateStringToDiscordTimestamp(task.due.date) ?? task.due.string)
+      ? (Tickly.dateStringToDiscordTimestamp(task.due.date, hasDueTime) ?? task.due.string)
       : this.translationHandler.translateCommon(language, "add-task.success-no-date");
 
     const successText = parentTaskName // subtask creation if parent task name
