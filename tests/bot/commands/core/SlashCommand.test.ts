@@ -191,6 +191,25 @@ describe("SlashCommand", () => {
     });
   });
 
+  describe("command ID cache", () => {
+    it("should start empty and keep the ID it is given", () => {
+      // Assert
+      expect(command.getCommandId()).toBeNull();
+
+      // Act
+      command.setCommandId("12345");
+
+      // Assert
+      expect(command.getCommandId()).toBe("12345");
+
+      // Act
+      command.setCommandId(null);
+
+      // Assert
+      expect(command.getCommandId()).toBeNull();
+    });
+  });
+
   describe("hasUserPermission", () => {
     it("should return true when no user permissions are required", () => {
       // Arrange
