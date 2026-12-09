@@ -15,6 +15,7 @@ const validConfig: Configuration = {
     warning: "⚠️",
     todoist: "🟥",
     todoistSmall: "🟥",
+    recurring: "🔁",
     priorities: { 1: "🔴", 2: "🟠", 3: "🔵", 4: "⚪" },
     robot: "🤖",
     languages: {

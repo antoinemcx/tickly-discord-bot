@@ -20,6 +20,7 @@ export const configSchema = z.object({
     warning: z.string().describe("Warning emote"),
     todoist: z.string().describe("Todoist emote"),
     todoistSmall: z.string().describe("Small Todoist emote"),
+    recurring: z.string().describe("Recurring task emote"),
     priorities: z.object({
       1: z.string(),
       2: z.string(),
