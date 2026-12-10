@@ -333,18 +333,21 @@ export default class Upcoming extends SubCommand {
     }
   }
 
-  /** Formats a task with a priority emoji and a date if applicable */
+  /** Formats a task with a priority emoji, recurring icon, and a date if applicable */
   private formatTask(task: Task, filter: UpcomingFilter): string {
     const emotes = this.client.getConfig().emotes;
     const priorityPrefix = task.priority > 1
       ? emotes.priorities[(5 - task.priority) as keyof typeof emotes.priorities] + " "
+      : "";
+    const recurringPrefix = task.due?.isRecurring && emotes.recurring
+      ? `${emotes.recurring} `
       : "";
     const raw = task.content.length > TASK_TITLE_MAX_LENGTH
       ? `${task.content.slice(0, TASK_TITLE_MAX_LENGTH)}…`
       : task.content;
 
     const dateStr = this.formatDueDate(task, filter);
-    return `- ${priorityPrefix}[${Tickly.escapeMarkdownLinkText(raw)}](${task.url})${dateStr ? ` · ${dateStr}` : ""}`;
+    return `- ${priorityPrefix}${recurringPrefix}[${Tickly.escapeMarkdownLinkText(raw)}](${task.url})${dateStr ? ` · ${dateStr}` : ""}`;
   }
 
   /**

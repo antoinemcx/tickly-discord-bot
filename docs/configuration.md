@@ -34,6 +34,7 @@ Emotes used in bot messages. Can be Unicode emojis or Discord custom emotes (for
 | `warning` | Warning |
 | `todoist` | Todoist branding |
 | `todoistSmall` | Small Todoist branding (more used) |
+| `recurring` | Recurring/repeatable task indicator |
 | `priorities.1` to `priorities.4` | Todoist task priority flags (1 = highest) |
 | `robot` | Robot emote |
 | `languages.*` | Flag emotes for each supported locale |

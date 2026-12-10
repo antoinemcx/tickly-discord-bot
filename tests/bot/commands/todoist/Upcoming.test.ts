@@ -15,7 +15,7 @@ function makeTask(overrides: Partial<{
   id: string;
   content: string;
   priority: number;
-  due: { date: string; string: string; datetime?: string | null } | null;
+  due: { date: string; string: string; datetime?: string | null; isRecurring?: boolean } | null;
 }> = {}): Task {
   return {
     id: "task-1",
@@ -53,6 +53,7 @@ describe("Upcoming Command", () => {
         emotes: {
           i: "ℹ️",
           x: "❌",
+          recurring: "🔁",
           priorities: { 1: "🔴", 2: "🟠", 3: "🔵", 4: "⚪" },
         },
       }),
@@ -443,6 +444,95 @@ describe("Upcoming Command", () => {
         expect.objectContaining({ flags: MessageFlags.IsComponentsV2 }),
       );
       expect((command as any).navigationStates.get("user123")?.page).toBe(0);
+    });
+  });
+
+  describe("recurring task icon formatting", () => {
+    it("should display both priority and recurring icons for a recurring high-priority task, and omit it for one-off and undated tasks", async () => {
+      // Arrange
+      const interaction = {
+        user: { id: "user123" },
+        options: { getString: jest.fn().mockReturnValue(UpcomingFilter.Upcoming) },
+        deferReply: jest.fn().mockResolvedValue(undefined),
+        editReply: jest.fn().mockResolvedValue(undefined),
+      };
+      todoistClientMock.getUserApi = jest.fn().mockResolvedValue({});
+      todoistClientMock.getActiveTasks = jest.fn().mockResolvedValue([
+        makeTask({
+          id: "recurring-high",
+          content: "Pay rent",
+          priority: 4,
+          due: { date: "2099-12-31", string: "every month", isRecurring: true },
+        }),
+        makeTask({
+          id: "one-off",
+          content: "Book flight",
+          priority: 1,
+          due: { date: "2099-12-31", string: "Dec 31", isRecurring: false },
+        }),
+        makeTask({
+          id: "undated",
+          content: "Read book",
+          priority: 1,
+          due: null,
+        }),
+      ]);
+
+      // Act
+      await command.execute(interaction as any, language);
+
+      // Assert
+      const containerJson
+        = (interaction.editReply as jest.Mock).mock.calls[0][0].components[0].toJSON();
+      const textContents = containerJson.components
+        .filter((c: any) => typeof c.content === "string")
+        .map((c: any) => c.content)
+        .join("\n");
+
+      expect(textContents).toContain("- 🔴 🔁 [Pay rent](https://todoist.com/app/task/1)");
+      expect(textContents).toContain("- [Book flight](https://todoist.com/app/task/1)");
+      expect(textContents).not.toContain("🔁 [Book flight]");
+      expect(textContents).toContain("- [Read book](https://todoist.com/app/task/1)");
+      expect(textContents).not.toContain("🔁 [Read book]");
+    });
+
+    it("should display the recurring icon in both overdue and today sections", async () => {
+      // Arrange
+      const interaction = {
+        user: { id: "user123" },
+        options: { getString: jest.fn().mockReturnValue(UpcomingFilter.Today) },
+        deferReply: jest.fn().mockResolvedValue(undefined),
+        editReply: jest.fn().mockResolvedValue(undefined),
+      };
+      todoistClientMock.getUserApi = jest.fn().mockResolvedValue({});
+      todoistClientMock.getActiveTasks = jest.fn().mockResolvedValue([
+        makeTask({
+          id: "overdue-recurring",
+          content: "Water plants",
+          priority: 1,
+          due: { date: "2020-01-01", string: "every day", isRecurring: true },
+        }),
+        makeTask({
+          id: "today-recurring",
+          content: "Daily standup",
+          priority: 1,
+          due: { date: localDateStr(0), string: "every day", isRecurring: true },
+        }),
+      ]);
+
+      // Act
+      await command.execute(interaction as any, language);
+
+      // Assert
+      const containerJson
+        = (interaction.editReply as jest.Mock).mock.calls[0][0].components[0].toJSON();
+      const textContents = containerJson.components
+        .filter((c: any) => typeof c.content === "string")
+        .map((c: any) => c.content)
+        .join("\n");
+
+      expect(textContents).toContain("- 🔁 [Water plants](https://todoist.com/app/task/1)");
+      expect(textContents).toContain("- 🔁 [Daily standup](https://todoist.com/app/task/1)");
     });
   });
 });
