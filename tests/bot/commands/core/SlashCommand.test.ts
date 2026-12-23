@@ -269,4 +269,22 @@ describe("SlashCommand", () => {
       expect(result).toEqual([]);
     });
   });
+
+  describe("getCommandId", () => {
+    it("should return null by default", () => {
+      // Act
+      const result = command.getCommandId();
+      // Assert
+      expect(result).toBeNull();
+    });
+  });
+
+  describe("setCommandId", () => {
+    it("should store the ID retrievable by getCommandId", () => {
+      // Act
+      command.setCommandId("12345");
+      // Assert
+      expect(command.getCommandId()).toBe("12345");
+    });
+  });
 });

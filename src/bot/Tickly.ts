@@ -194,22 +194,29 @@ export class Tickly extends Client {
    * @returns a string that mentions the command in Discord
    */
   public async getCommandMention(commandName: string, guildId?: string): Promise<string> {
-    let mention = `\`/${commandName}\``;
+    /* ID is populated at registration for global commands */
+    const fallback = `\`/${commandName}\``;
+    if (!guildId) {
+      const cachedId = this.getSlashCommandByName(commandName)?.getCommandId();
+      if (cachedId) {
+        return `</${commandName}:${cachedId}>`;
+      }
+    }
     if (!this.application) {
-      return mention;
+      return fallback;
     }
 
+    /* If no ID in cache, fetch the command from the API */
     try {
       const commands = await this.application.commands.fetch({ guildId });
-      const command = commands.find(cmd =>
-        cmd.name === commandName.split(" ")[0]);
+      const command = commands.find(cmd => cmd.name === commandName.split(" ")[0]);
       if (command) {
-        mention = `</${commandName}:${command.id}>`;
+        return `</${commandName}:${command.id}>`;
       }
     } catch {
       // Do nothing, just return the fallback mention
     }
-    return mention;
+    return fallback;
   }
 
   /**

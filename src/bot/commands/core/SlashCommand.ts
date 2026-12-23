@@ -39,6 +39,9 @@ export abstract class SlashCommand extends RegisterableBaseCommand {
    */
   protected subcommands?: SubCommand[];
 
+  /** Discord-assigned ID of this command, populated after global registration. */
+  private commandId: string | null = null;
+
   constructor(
     client: Tickly,
     todoistClient: TodoistApiClient,
@@ -103,6 +106,16 @@ export abstract class SlashCommand extends RegisterableBaseCommand {
         ...(localizedOptions ?? []),
       ]) as CommandData["options"],
     };
+  }
+
+  /** @returns the Discord-assigned ID of this command, or null if not yet registered */
+  public getCommandId(): string | null {
+    return this.commandId;
+  }
+
+  /** Stores the Discord-assigned ID of this command after global registration. */
+  public setCommandId(id: string): void {
+    this.commandId = id;
   }
 
   /** @returns the subcommands of this command */

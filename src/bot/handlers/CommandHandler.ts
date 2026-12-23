@@ -1,7 +1,13 @@
 import type { BaseCommand, MessageComponentHandler } from "@bot/commands/core/BaseCommand";
 import type { RepositoryFactory } from "@database/repositories/RepositoryFactory";
 import type { TodoistApiClient } from "@services/todoist/TodoistApiClient";
-import type { ChatInputCommandInteraction, CommandInteraction, Interaction, Locale } from "discord.js";
+import type {
+  APIApplicationCommand,
+  ChatInputCommandInteraction,
+  CommandInteraction,
+  Interaction,
+  Locale,
+} from "discord.js";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -198,6 +204,7 @@ export class CommandHandler extends Handler {
    *
    * It replaces all the existing commands with the ones currently loaded
    * in this handler.
+   * For commands registered globally, their ID is set for command mentions.
    *
    * @param token the token to authenticate the request to the Discord API
    * @param guildId the guild id to refresh in guild commands
@@ -217,12 +224,18 @@ export class CommandHandler extends Handler {
       displayInfo("Now refreshing commands "
         + (guildId ? `in guild ${guildId}` : "globally")
         + "...");
-      await rest.put(
+      const result = await rest.put(
         guildId
           ? Routes.applicationGuildCommands(this.client.user.id, guildId)
           : Routes.applicationCommands(this.client.user.id),
         { body: commands.map(cmd => cmd.getData()) },
-      );
+      ) as APIApplicationCommand[];
+
+      if (!guildId && Array.isArray(result)) {
+        for (const registeredCmd of result) { // set command IDs
+          this.slashCommands.get(registeredCmd.name)?.setCommandId(registeredCmd.id);
+        }
+      }
 
       displaySuccess("Application commands reloaded"
         + ` (${commands.length} commands).`);

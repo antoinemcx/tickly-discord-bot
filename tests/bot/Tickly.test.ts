@@ -336,6 +336,63 @@ describe("Tickly", () => {
         // Assert
         expect(result).toBe("`/test`");
       });
+
+      it("should use the cached command ID without calling the API", async () => {
+        // Arrange
+        mockedBot.application = {
+          commands: { fetch: jest.fn() },
+        } as unknown as Tickly["application"];
+        (mockedCommandHandler.getSlashCommands as jest.Mock).mockReturnValue(
+          new Map([["test", { getCommandId: jest.fn().mockReturnValue("12345") }]]),
+        );
+
+        // Act
+        const result = await mockedBot.getCommandMention("test");
+
+        // Assert
+        expect(result).toBe("</test:12345>");
+        expect(mockedBot.application?.commands.fetch).not.toHaveBeenCalled();
+      });
+
+      it("should fetch from the API when the command ID is not cached", async () => {
+        // Arrange
+        const fetchMock = jest.fn().mockResolvedValue([
+          { id: "12345", name: "test" } as ApplicationCommand,
+        ]);
+        mockedBot.application = {
+          commands: { fetch: fetchMock },
+        } as unknown as Tickly["application"];
+        (mockedCommandHandler.getSlashCommands as jest.Mock).mockReturnValue(
+          new Map([["test", { getCommandId: jest.fn().mockReturnValue(null) }]]),
+        );
+
+        // Act
+        const result = await mockedBot.getCommandMention("test");
+
+        // Assert
+        expect(result).toBe("</test:12345>");
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+      });
+
+      it("should always fetch from the API for guild lookups, ignoring the cache", async () => {
+        // Arrange
+        const fetchMock = jest.fn().mockResolvedValue([
+          { id: "99999", name: "test" } as ApplicationCommand,
+        ]);
+        mockedBot.application = {
+          commands: { fetch: fetchMock },
+        } as unknown as Tickly["application"];
+        (mockedCommandHandler.getSlashCommands as jest.Mock).mockReturnValue(
+          new Map([["test", { getCommandId: jest.fn().mockReturnValue("12345") }]]),
+        );
+
+        // Act
+        const result = await mockedBot.getCommandMention("test", "67890");
+
+        // Assert
+        expect(result).toBe("</test:99999>");
+        expect(fetchMock).toHaveBeenCalledWith({ guildId: "67890" });
+      });
     });
 
     describe("dateStringToDiscordTimestamp", () => {

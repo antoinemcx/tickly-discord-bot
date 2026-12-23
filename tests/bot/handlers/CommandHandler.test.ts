@@ -713,6 +713,46 @@ describe("CommandHandler", () => {
       // Assert
       await expect(result).resolves.toBeUndefined();
     });
+
+    it("should populate command IDs on slash commands after global registration", async () => {
+      // Arrange
+      handler.setClient(clientMock);
+      const setCommandIdMock = jest.fn();
+      const slashCommandMock = createSlashCommand(jest.fn(), {
+        setCommandId: setCommandIdMock,
+      });
+      (handler as any).slashCommands.set("ping", slashCommandMock);
+      jest.spyOn(handler, "getAllCommands").mockReturnValue(
+        new Map([["ping", slashCommandMock]]),
+      );
+      restMock.put.mockResolvedValue([{ id: "99999", name: "ping" }]);
+
+      // Act
+      await handler.registerCommands("token");
+
+      // Assert
+      expect(setCommandIdMock).toHaveBeenCalledWith("99999");
+    });
+
+    it("should not populate command IDs for guild registration", async () => {
+      // Arrange
+      handler.setClient(clientMock);
+      const setCommandIdMock = jest.fn();
+      const slashCommandMock = createSlashCommand(jest.fn(), {
+        setCommandId: setCommandIdMock,
+      });
+      (handler as any).slashCommands.set("ping", slashCommandMock);
+      jest.spyOn(handler, "getAllCommands").mockReturnValue(
+        new Map([["ping", slashCommandMock]]),
+      );
+      restMock.put.mockResolvedValue([{ id: "99999", name: "ping" }]);
+
+      // Act
+      await handler.registerCommands("token", "guild-id");
+
+      // Assert
+      expect(setCommandIdMock).not.toHaveBeenCalled();
+    });
   });
 
   describe("getAllCommands", () => {
