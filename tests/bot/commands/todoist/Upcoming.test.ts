@@ -432,6 +432,105 @@ describe("Upcoming Command", () => {
         expect(textContents).not.toContain("🔁");
       });
     });
+
+    describe("when no Today sub-section exceeds one page", () => {
+      it("should not display a count in section headers", async () => {
+        // Arrange
+        (interaction.options.getString as jest.Mock)
+          .mockReturnValue(UpcomingFilter.Today);
+        todoistClientMock.getUserApi = jest.fn().mockResolvedValue({});
+        todoistClientMock.getActiveTasks = jest.fn().mockResolvedValue([
+          makeTask({ id: "o1", due: { date: "2020-01-01", string: "Jan 1" } }),
+          makeTask({ id: "t1", due: { date: localDateStr(0), string: "Today" } }),
+        ]);
+
+        // Act
+        await command.execute(interaction as any, language);
+
+        // Assert
+        const containerJson
+          = (interaction.editReply as jest.Mock)
+            .mock
+            .calls[0][0]
+            .components[0]
+            .toJSON();
+        const textContents = containerJson.components
+          .filter((c: any) => typeof c.content === "string")
+          .map((c: any) => c.content)
+          .join("\n");
+        expect(textContents).toContain("**sections.overdue**\n");
+        expect(textContents).toContain("**sections.today**\n");
+        expect(textContents).not.toContain("sections.overdue (");
+        expect(textContents).not.toContain("sections.today (");
+      });
+    });
+
+    describe("when only the overdue section exceeds one page", () => {
+      it("should display a count only in the overdue header", async () => {
+        // Arrange
+        (interaction.options.getString as jest.Mock)
+          .mockReturnValue(UpcomingFilter.Today);
+        todoistClientMock.getUserApi = jest.fn().mockResolvedValue({});
+        const overdueTasks = Array.from({ length: 6 }, (_, i) =>
+          makeTask({ id: `o${i}`, due: { date: "2020-01-01", string: "Jan 1" } }));
+        todoistClientMock.getActiveTasks = jest.fn().mockResolvedValue([
+          ...overdueTasks,
+          makeTask({ id: "t1", due: { date: localDateStr(0), string: "Today" } }),
+        ]);
+
+        // Act
+        await command.execute(interaction as any, language);
+
+        // Assert
+        const containerJson
+          = (interaction.editReply as jest.Mock)
+            .mock
+            .calls[0][0]
+            .components[0]
+            .toJSON();
+        const textContents = containerJson.components
+          .filter((c: any) => typeof c.content === "string")
+          .map((c: any) => c.content)
+          .join("\n");
+        expect(textContents).toContain("**sections.overdue (5/6)**\n");
+        expect(textContents).toContain("**sections.today**\n");
+        expect(textContents).not.toContain("sections.today (");
+      });
+    });
+
+    describe("when both Today sub-sections exceed one page", () => {
+      it("should display a count in both section headers", async () => {
+        // Arrange
+        (interaction.options.getString as jest.Mock)
+          .mockReturnValue(UpcomingFilter.Today);
+        todoistClientMock.getUserApi = jest.fn().mockResolvedValue({});
+        const overdueTasks = Array.from({ length: 6 }, (_, i) =>
+          makeTask({ id: `o${i}`, due: { date: "2020-01-01", string: "Jan 1" } }));
+        const todayTasks = Array.from({ length: 6 }, (_, i) =>
+          makeTask({ id: `t${i}`, due: { date: localDateStr(0), string: "Today" } }));
+        todoistClientMock.getActiveTasks = jest.fn().mockResolvedValue([
+          ...overdueTasks,
+          ...todayTasks,
+        ]);
+
+        // Act
+        await command.execute(interaction as any, language);
+
+        // Assert
+        const containerJson
+          = (interaction.editReply as jest.Mock)
+            .mock
+            .calls[0][0]
+            .components[0]
+            .toJSON();
+        const textContents = containerJson.components
+          .filter((c: any) => typeof c.content === "string")
+          .map((c: any) => c.content)
+          .join("\n");
+        expect(textContents).toContain("**sections.overdue (5/6)**\n");
+        expect(textContents).toContain("**sections.today (5/6)**\n");
+      });
+    });
   });
 
   describe("change_filter component handler", () => {

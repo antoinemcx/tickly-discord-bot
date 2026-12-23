@@ -32,6 +32,7 @@ export enum UpcomingFilter {
 }
 
 const PAGE_SIZE = 10;
+const HALF_PAGE_SIZE = PAGE_SIZE / 2;
 const MAX_TASK_COUNT = 200;
 const TASK_TITLE_MAX_LENGTH = 50;
 
@@ -181,11 +182,8 @@ export default class Upcoming extends SubCommand {
     filter: UpcomingFilter,
     page: number,
   ): InteractionEditReplyOptions {
-    const { totalPages, safePage, pageTasks } = this.getPageSlice(
-      categorized[filter],
-      filter,
-      page,
-    );
+    const { totalPages, safePage, pageTasks, overdueTotal, sameDayTotal }
+      = this.getPageSlice(categorized[filter], filter, page);
     const totalCount = Object.values(categorized).reduce((n, t) => n + t.length, 0);
     const countDisplay = totalCount >= MAX_TASK_COUNT
       ? `${MAX_TASK_COUNT}+` // maximum indicator
@@ -205,7 +203,16 @@ export default class Upcoming extends SubCommand {
           i: this.client.getConfig().emotes.i,
         })));
     } else {
-      this.addTaskSectionToContainer(container, language, pageTasks, filter);
+      this.addTaskSectionToContainer(
+        container,
+        language,
+        pageTasks,
+        filter,
+        categorized[filter].length,
+        totalPages,
+        overdueTotal,
+        sameDayTotal,
+      );
     }
 
     container.addSeparatorComponents(sep =>
@@ -244,12 +251,21 @@ export default class Upcoming extends SubCommand {
     return { flags: MessageFlags.IsComponentsV2, components: [container] };
   }
 
-  /** @returns the total pages and slice of tasks for the given page */
+  /**
+   * @returns the total pages, slice of tasks for the given page,
+   * and overdue/same-day sub-section totals when the filter is Today.
+   */
   private getPageSlice(
     filterTasks: Task[],
     filter: UpcomingFilter,
     page: number,
-  ): { totalPages: number; safePage: number; pageTasks: Task[] } {
+  ): {
+    totalPages: number;
+    safePage: number;
+    pageTasks: Task[];
+    overdueTotal?: number;
+    sameDayTotal?: number;
+  } {
     if (filter !== UpcomingFilter.Today) { // simple pagination
       const totalPages = Math.max(1, Math.ceil(filterTasks.length / PAGE_SIZE));
       const safePage = Math.min(Math.max(0, page), totalPages - 1);
@@ -260,9 +276,8 @@ export default class Upcoming extends SubCommand {
       };
     }
 
-    /* Today: up to PAGE_SIZE/2 overdue + PAGE_SIZE/2 same-day tasks per page */
+    /* Today: up to HALF_PAGE_SIZE overdue and same-day tasks per page */
     const today = this.today();
-    const HALF = PAGE_SIZE / 2;
     const overdue = filterTasks.filter((t) => {
       const d = TodoistApiClient.getTaskDueDate(t);
       return !!d && d < today;
@@ -274,8 +289,8 @@ export default class Upcoming extends SubCommand {
     const totalPages = Math.max(
       1,
       Math.max(
-        Math.ceil(overdue.length / HALF) || 1,
-        Math.ceil(sameDay.length / HALF) || 1,
+        Math.ceil(overdue.length / HALF_PAGE_SIZE) || 1,
+        Math.ceil(sameDay.length / HALF_PAGE_SIZE) || 1,
       ),
     );
     const safePage = Math.min(Math.max(0, page), totalPages - 1);
@@ -284,9 +299,11 @@ export default class Upcoming extends SubCommand {
       totalPages,
       safePage,
       pageTasks: [
-        ...overdue.slice(safePage * HALF, (safePage + 1) * HALF),
-        ...sameDay.slice(safePage * HALF, (safePage + 1) * HALF),
+        ...overdue.slice(safePage * HALF_PAGE_SIZE, (safePage + 1) * HALF_PAGE_SIZE),
+        ...sameDay.slice(safePage * HALF_PAGE_SIZE, (safePage + 1) * HALF_PAGE_SIZE),
       ],
+      overdueTotal: overdue.length,
+      sameDayTotal: sameDay.length,
     };
   }
 
@@ -295,42 +312,68 @@ export default class Upcoming extends SubCommand {
     language: Locale,
     pageTasks: Task[],
     filter: UpcomingFilter,
+    filterTotal: number,
+    totalPages: number,
+    overdueTotal?: number,
+    sameDayTotal?: number,
   ): void {
     if (filter !== UpcomingFilter.Today) { // simple list
-      container.addTextDisplayComponents(td =>
-        td.setContent(pageTasks.map(t => this.formatTask(t, filter)).join("\n")));
+      const filterName = this.translate(language, `filters.${filter}`);
+      const content = totalPages > 1
+        ? `${this.sectionHeader(filterName, pageTasks.length, filterTotal, true)}\n`
+        + pageTasks.map(t => this.formatTask(t, filter)).join("\n")
+        : pageTasks.map(t => this.formatTask(t, filter)).join("\n");
+      container.addTextDisplayComponents(td => td.setContent(content));
       return;
     }
 
     /* Today: overdue and same-day tasks in separate sections */
     const today = this.today();
-    const overdue = pageTasks.filter((t) => {
-      const d = TodoistApiClient.getTaskDueDate(t);
-      return !!d && d < today;
-    });
-    const todayTasks = pageTasks.filter((t) => {
-      const d = TodoistApiClient.getTaskDueDate(t);
-      return !d || d >= today;
-    });
+    const subSections = [
+      {
+        tasks: pageTasks.filter((t) => {
+          const d = TodoistApiClient.getTaskDueDate(t);
+          return !!d && d < today;
+        }),
+        total: overdueTotal ?? 0,
+        key: "sections.overdue",
+      },
+      {
+        tasks: pageTasks.filter((t) => {
+          const d = TodoistApiClient.getTaskDueDate(t);
+          return !d || d >= today;
+        }),
+        total: sameDayTotal ?? 0,
+        key: "sections.today",
+      },
+    ].filter(sub => sub.tasks.length > 0);
 
-    if (overdue.length) {
+    subSections.forEach((section, i) => {
+      if (i > 0) {
+        container.addSeparatorComponents(sep =>
+          sep.setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+      }
+      const header = this.sectionHeader(
+        this.translate(language, section.key),
+        section.tasks.length,
+        section.total,
+        section.total > HALF_PAGE_SIZE,
+      );
       container.addTextDisplayComponents(td =>
         td.setContent(
-          `**${this.translate(language, "sections.overdue")}**\n`
-          + overdue.map(t => this.formatTask(t, filter)).join("\n"),
+          `${header}\n`
+          + section.tasks.map(t => this.formatTask(t, filter)).join("\n"),
         ));
-    }
-    if (overdue.length && todayTasks.length) {
-      container.addSeparatorComponents(sep =>
-        sep.setDivider(true).setSpacing(SeparatorSpacingSize.Small));
-    }
-    if (todayTasks.length) {
-      container.addTextDisplayComponents(td =>
-        td.setContent(
-          `**${this.translate(language, "sections.today")}**\n`
-          + todayTasks.map(t => this.formatTask(t, filter)).join("\n"),
-        ));
-    }
+    });
+  }
+
+  private sectionHeader(
+    name: string,
+    shown: number,
+    total: number,
+    paginated: boolean,
+  ): string {
+    return paginated ? `**${name} (${shown}/${total})**` : `**${name}**`;
   }
 
   /** Formats a task with priority/recurring icons, and a date if applicable */
