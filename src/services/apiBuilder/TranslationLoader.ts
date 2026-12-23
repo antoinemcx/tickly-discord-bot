@@ -66,15 +66,17 @@ export class TranslationLoader {
 
   private lookup(locale: string, key: string): string | undefined {
     const dict = this.translations.get(locale);
-    if (!dict)
+    if (!dict) {
       return undefined;
+    }
 
     const parts = key.split(".");
     let current: unknown = dict;
 
     for (const part of parts) {
-      if (current == null || typeof current !== "object")
+      if (current == null || typeof current !== "object") {
         return undefined;
+      }
       current = (current as Record<string, unknown>)[part];
     }
 

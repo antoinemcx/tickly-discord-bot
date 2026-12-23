@@ -125,8 +125,9 @@ describe("OAuthApiService", () => {
       const errorMessage = "Failed to start server";
       jest.spyOn(customApp, "listen").mockImplementation(() => ({
         on: (event: string, handler: (error: Error) => void) => {
-          if (event === "error")
+          if (event === "error") {
             setTimeout(() => handler(new Error(errorMessage)), 0);
+          }
           return undefined;
         },
       } as unknown as Server));

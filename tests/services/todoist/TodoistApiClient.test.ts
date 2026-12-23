@@ -1129,7 +1129,6 @@ describe("TodoistApiClient", () => {
       expect(mockRedisService.delete)
         .toHaveBeenCalledWith(`tickly:access_token:${TEST_USER_ID}`);
     });
-
   });
 
   describe("deleteTask", () => {
@@ -1207,7 +1206,6 @@ describe("TodoistApiClient", () => {
       expect(mockRedisService.delete)
         .toHaveBeenCalledWith(`tickly:access_token:${TEST_USER_ID}`);
     });
-
   });
 
   describe("getTask", () => {

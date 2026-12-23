@@ -59,7 +59,8 @@ beforeEach(() => {
     decrypt: jest.fn((ciphertext: string) => ciphertext.replace("encrypted:", "")),
   } as any;
 
-  sessionManager = new UserSessionRepository(databaseMock, DEFAULT_RETENTION_DAYS, encryptionServiceMock);
+  sessionManager
+    = new UserSessionRepository(databaseMock, DEFAULT_RETENTION_DAYS, encryptionServiceMock);
 });
 
 describe("UserSessionRepository", () => {

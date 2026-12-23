@@ -17,14 +17,16 @@ export function generateErrorCode(): string {
 }
 
 export function displayCustom(content: string) {
-  if (!content)
+  if (!content) {
     throw new SyntaxError("There is no content to display.");
+  }
   console.log(timestamp + " " + content);
 }
 
 export function displayError(content: string) {
-  if (!content)
+  if (!content) {
     throw new SyntaxError("There is no content to display.");
+  }
   console.error(`${timestamp} ${red("Error")} : ${content}`);
 }
 
@@ -39,20 +41,23 @@ export function displayDetailedError(content: string, error: unknown, errorCode?
 }
 
 export function displayInfo(content: string) {
-  if (!content)
+  if (!content) {
     throw new SyntaxError("There is no content to display.");
+  }
   console.log(`${timestamp} ${blue("Info")} : ${content}`);
 }
 
 export function displayWarning(content: string) {
-  if (!content)
+  if (!content) {
     throw new SyntaxError("There is no content to display.");
+  }
   console.warn(`${timestamp} ${yellow("Warning")} : ${content}`);
 }
 
 export function displaySuccess(content: string) {
-  if (!content)
+  if (!content) {
     throw new SyntaxError("There is no content to display.");
+  }
   console.log(`${timestamp} ${green("Success")} : ${content}`);
 }
 

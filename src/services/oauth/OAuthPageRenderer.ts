@@ -51,7 +51,12 @@ export class OAuthPageRenderer {
    * @param errorCode optional diagnostic code matching the server logs
    * @returns complete HTML string for the error page
    */
-  public renderError(locale: string, reason: string, loader: TranslationLoader, errorCode?: string): string {
+  public renderError(
+    locale: string,
+    reason: string,
+    loader: TranslationLoader,
+    errorCode?: string,
+  ): string {
     const description = loader.translateOptional(locale, `error.reasons.${reason}`)
       ?? loader.translate(locale, "error.reasons.unknown_error");
 

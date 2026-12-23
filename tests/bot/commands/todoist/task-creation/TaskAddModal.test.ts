@@ -57,9 +57,30 @@ describe("TaskAddModal", () => {
 
     it("should create an instance with mode parameter", () => {
       // Arrange & Act
-      const modalAdd = new TaskAddModal([], translationHandlerMock, language, emotes, undefined, TaskAddModalMode.Add);
-      const modalSubtask = new TaskAddModal([], translationHandlerMock, language, emotes, undefined, TaskAddModalMode.Subtask);
-      const modalEdit = new TaskAddModal([], translationHandlerMock, language, emotes, undefined, TaskAddModalMode.Edit);
+      const modalAdd = new TaskAddModal(
+        [],
+        translationHandlerMock,
+        language,
+        emotes,
+        undefined,
+        TaskAddModalMode.Add,
+      );
+      const modalSubtask = new TaskAddModal(
+        [],
+        translationHandlerMock,
+        language,
+        emotes,
+        undefined,
+        TaskAddModalMode.Subtask,
+      );
+      const modalEdit = new TaskAddModal(
+        [],
+        translationHandlerMock,
+        language,
+        emotes,
+        undefined,
+        TaskAddModalMode.Edit,
+      );
 
       // Assert
       expect(modalAdd).toBeInstanceOf(TaskAddModal);
@@ -91,7 +112,14 @@ describe("TaskAddModal", () => {
 
     it("should return a modal with subtask title when mode is subtask", () => {
       // Arrange
-      const modal = new TaskAddModal([], translationHandlerMock, language, emotes, undefined, TaskAddModalMode.Subtask);
+      const modal = new TaskAddModal(
+        [],
+        translationHandlerMock,
+        language,
+        emotes,
+        undefined,
+        TaskAddModalMode.Subtask,
+      );
 
       // Act
       const built = modal.build();
@@ -130,7 +158,14 @@ describe("TaskAddModal", () => {
 
     it("should return a modal with edit title when mode is edit", () => {
       // Arrange
-      const modal = new TaskAddModal([], translationHandlerMock, language, emotes, undefined, TaskAddModalMode.Edit);
+      const modal = new TaskAddModal(
+        [],
+        translationHandlerMock,
+        language,
+        emotes,
+        undefined,
+        TaskAddModalMode.Edit,
+      );
 
       // Act
       const built = modal.build();
@@ -538,19 +573,24 @@ describe("TaskAddModal", () => {
         customId: expect.any(String),
         fields: {
           getTextInputValue: jest.fn().mockImplementation((id: string) => {
-            if (id === "task_content")
+            if (id === "task_content") {
               return "My task";
-            if (id === "task_description")
+            }
+            if (id === "task_description") {
               return "Some desc";
+            }
             return "";
           }),
           getStringSelectValues: jest.fn().mockImplementation((id: string) => {
-            if (id === "task_project")
+            if (id === "task_project") {
               return ["proj1"];
-            if (id === "task_priority")
+            }
+            if (id === "task_priority") {
               return ["4"];
-            if (id === "task_due_date")
+            }
+            if (id === "task_due_date") {
               return [DueStringSelectionOptions.Today];
+            }
             return [];
           }),
         },
@@ -580,8 +620,9 @@ describe("TaskAddModal", () => {
       const submissionMock = {
         fields: {
           getTextInputValue: jest.fn().mockImplementation((id: string) => {
-            if (id === "task_content")
+            if (id === "task_content") {
               return "Task";
+            }
             return "";
           }),
           getStringSelectValues: jest.fn().mockReturnValue([]),
@@ -654,8 +695,9 @@ describe("TaskAddModal", () => {
         fields: {
           getTextInputValue: jest.fn().mockReturnValue("Task"),
           getStringSelectValues: jest.fn().mockImplementation((id: string) => {
-            if (id === "task_due_date")
+            if (id === "task_due_date") {
               return ["none"];
+            }
             return [];
           }),
         },
