@@ -8,14 +8,20 @@ import { Locale, MessageFlags } from "discord.js";
 function localDateStr(offsetDays: number): string {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-`
+    + String(d.getDate()).padStart(2, "0");
 }
 
 function makeTask(overrides: Partial<{
   id: string;
   content: string;
   priority: number;
-  due: { date: string; string: string; datetime?: string | null } | null;
+  due: {
+    date: string;
+    string: string;
+    datetime?: string | null;
+    isRecurring?: boolean;
+  } | null;
 }> = {}): Task {
   return {
     id: "task-1",
@@ -53,6 +59,7 @@ describe("Upcoming Command", () => {
         emotes: {
           i: "ℹ️",
           x: "❌",
+          recurring: "🔁",
           priorities: { 1: "🔴", 2: "🟠", 3: "🔵", 4: "⚪" },
         },
       }),
@@ -277,6 +284,152 @@ describe("Upcoming Command", () => {
         expect(interaction.editReply).toHaveBeenCalledWith({
           content: expect.stringContaining("fetchError"),
         });
+      });
+    });
+
+    describe("when the task is recurring", () => {
+      it("should display the recurring icon after the task title", async () => {
+        // Arrange
+        todoistClientMock.getUserApi = jest.fn().mockResolvedValue({});
+        todoistClientMock.getActiveTasks = jest.fn().mockResolvedValue([
+          makeTask({
+            content: "Pay rent",
+            priority: 4,
+            due: { date: "2099-12-31", string: "every month", isRecurring: true },
+          }),
+        ]);
+
+        // Act
+        await command.execute(interaction as any, language);
+
+        // Assert
+        const containerJson
+          = (interaction.editReply as jest.Mock)
+            .mock
+            .calls[0][0]
+            .components[0]
+            .toJSON();
+        const textContents = containerJson.components
+          .filter((c: any) => typeof c.content === "string")
+          .map((c: any) => c.content)
+          .join("\n");
+        expect(textContents)
+          .toContain("- 🔴 [Pay rent](https://todoist.com/app/task/1) 🔁");
+      });
+
+      it("should display the recurring icon in the overdue section", async () => {
+        // Arrange
+        (interaction.options.getString as jest.Mock)
+          .mockReturnValue(UpcomingFilter.Today);
+        todoistClientMock.getUserApi = jest.fn().mockResolvedValue({});
+        todoistClientMock.getActiveTasks = jest.fn().mockResolvedValue([
+          makeTask({
+            content: "Water plants",
+            due: { date: "2020-01-01", string: "every day", isRecurring: true },
+          }),
+        ]);
+
+        // Act
+        await command.execute(interaction as any, language);
+
+        // Assert
+        const containerJson
+          = (interaction.editReply as jest.Mock)
+            .mock
+            .calls[0][0]
+            .components[0]
+            .toJSON();
+        const textContents = containerJson.components
+          .filter((c: any) => typeof c.content === "string")
+          .map((c: any) => c.content)
+          .join("\n");
+        expect(textContents)
+          .toContain("- [Water plants](https://todoist.com/app/task/1) 🔁");
+      });
+
+      it("should display the recurring icon in the today section", async () => {
+        // Arrange
+        (interaction.options.getString as jest.Mock)
+          .mockReturnValue(UpcomingFilter.Today);
+        todoistClientMock.getUserApi = jest.fn().mockResolvedValue({});
+        todoistClientMock.getActiveTasks = jest.fn().mockResolvedValue([
+          makeTask({
+            content: "Daily standup",
+            due: { date: localDateStr(0), string: "every day", isRecurring: true },
+          }),
+        ]);
+
+        // Act
+        await command.execute(interaction as any, language);
+
+        // Assert
+        const containerJson
+          = (interaction.editReply as jest.Mock)
+            .mock
+            .calls[0][0]
+            .components[0]
+            .toJSON();
+        const textContents = containerJson.components
+          .filter((c: any) => typeof c.content === "string")
+          .map((c: any) => c.content)
+          .join("\n");
+        expect(textContents)
+          .toContain("- [Daily standup](https://todoist.com/app/task/1) 🔁");
+      });
+    });
+
+    describe("when the task is not recurring", () => {
+      it("should not display the recurring icon", async () => {
+        // Arrange
+        todoistClientMock.getUserApi = jest.fn().mockResolvedValue({});
+        todoistClientMock.getActiveTasks = jest.fn().mockResolvedValue([
+          makeTask({
+            content: "Book flight",
+            due: { date: "2099-12-31", string: "Dec 31", isRecurring: false },
+          }),
+        ]);
+
+        // Act
+        await command.execute(interaction as any, language);
+
+        // Assert
+        const containerJson
+          = (interaction.editReply as jest.Mock)
+            .mock
+            .calls[0][0]
+            .components[0]
+            .toJSON();
+        const textContents = containerJson.components
+          .filter((c: any) => typeof c.content === "string")
+          .map((c: any) => c.content)
+          .join("\n");
+        expect(textContents).not.toContain("🔁");
+      });
+    });
+
+    describe("when the task has no due date", () => {
+      it("should not display the recurring icon", async () => {
+        // Arrange
+        todoistClientMock.getUserApi = jest.fn().mockResolvedValue({});
+        todoistClientMock.getActiveTasks = jest.fn().mockResolvedValue([
+          makeTask({ content: "Read book", due: null }),
+        ]);
+
+        // Act
+        await command.execute(interaction as any, language);
+
+        // Assert
+        const containerJson
+          = (interaction.editReply as jest.Mock)
+            .mock
+            .calls[0][0]
+            .components[0]
+            .toJSON();
+        const textContents = containerJson.components
+          .filter((c: any) => typeof c.content === "string")
+          .map((c: any) => c.content)
+          .join("\n");
+        expect(textContents).not.toContain("🔁");
       });
     });
   });

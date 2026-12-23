@@ -26,6 +26,7 @@ export const configSchema = z.object({
       3: z.string(),
       4: z.string(),
     }),
+    recurring: z.string().describe("Recurring task emote"),
     robot: z.string().describe("Robot emote"),
     languages: z.object({
       "en-US": z.string(),
