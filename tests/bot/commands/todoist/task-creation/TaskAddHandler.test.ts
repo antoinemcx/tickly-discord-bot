@@ -609,6 +609,64 @@ describe("TaskAddHandler", () => {
     });
   });
 
+  describe("buildSuccessResponse", () => {
+    const captureDate = () => {
+      let dateParam: string | undefined;
+      (translationHandlerMock.translateCommon as jest.Mock).mockImplementation(
+        (_lang: Locale, key: string, params?: Record<string, string>) => {
+          if (key === "add-task.success" || key === "add-task.actions.subtask.success") {
+            dateParam = params?.date;
+          }
+          return "ok";
+        },
+      );
+      return () => dateParam;
+    };
+
+    const taskWithDue = (date: string, datetime: string | null): Task => ({
+      content: "Buy groceries",
+      url: "https://todoist.com/task/123",
+      projectId: "proj-1",
+      due: {
+        date,
+        string: "May 21",
+        isRecurring: false,
+        timezone: null,
+        datetime,
+      },
+    }) as unknown as Task;
+
+    it("should include the time when datetime is set", () => {
+      // Arrange
+      const getDate = captureDate();
+
+      // Act
+      handler.buildSuccessResponse(
+        taskWithDue("2026-05-21T14:30:00", "2026-05-21T14:30:00Z"),
+        language,
+        mockComponentIdBuilder,
+      );
+
+      // Assert
+      expect(getDate()).toMatch(/^<t:\d+:f>$/);
+    });
+
+    it("should show only the date when datetime is null", () => {
+      // Arrange
+      const getDate = captureDate();
+
+      // Act
+      handler.buildSuccessResponse(
+        taskWithDue("2026-05-21", null),
+        language,
+        mockComponentIdBuilder,
+      );
+
+      // Assert
+      expect(getDate()).toMatch(/^<t:\d+:D>$/);
+    });
+  });
+
   describe("handleTaskAction", () => {
     let todoistClientMock: TodoistApiClient;
     let clientMock: Tickly;

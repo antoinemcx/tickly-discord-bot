@@ -217,8 +217,11 @@ export class TaskAddHandler {
     componentIdBuilder: (action: string) => string,
     parentTaskName?: string,
   ): InteractionReplyOptions {
+    const hasDueTime = typeof task.due?.date === "string"
+      && task.due.date.includes("T");
     const dateDisplay = task.due?.date
-      ? (Tickly.dateStringToDiscordTimestamp(task.due.date) ?? task.due.string)
+      ? (Tickly.dateStringToDiscordTimestamp(task.due.date, hasDueTime)
+        ?? task.due.string)
       : this.translationHandler.translateCommon(language, "add-task.success-no-date");
 
     const successText = parentTaskName // subtask creation if parent task name
