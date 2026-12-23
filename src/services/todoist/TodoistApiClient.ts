@@ -20,6 +20,7 @@ import { displayDetailedError } from "@src/utils/logger";
 import { UserSession, UserSessionStatus } from "../../services/todoist/sessions/UserSession";
 import { OAuthError } from "./errors/OAuthError";
 import { TaskNotFoundError } from "./errors/TaskNotFoundError";
+import { UnauthorizedError } from "./errors/UnauthorizedError";
 
 /** Options for configuring the Todoist processes. */
 export interface TodoistClientOptions {
@@ -282,6 +283,7 @@ export class TodoistApiClient {
    * @param api optional pre-fetched TodoistApi instance
    * @returns array of all active tasks across all pages
    * @throws {OAuthError} if no valid access token is found for the user
+   * @throws {UnauthorizedError} if the token is rejected by Todoist
    * @throws {TodoistRequestError} if the API request fails
    */
   public async getActiveTasks(userId: string, api?: TodoistApi): Promise<Task[]> {
@@ -289,11 +291,16 @@ export class TodoistApiClient {
     const tasks: Task[] = [];
     let cursor: string | null = null;
 
-    do {
-      const response: GetTasksResponse = await client.getTasks({ cursor, limit: 200 });
-      tasks.push(...response.results);
-      cursor = response.nextCursor;
-    } while (cursor !== null);
+    try {
+      do {
+        const response: GetTasksResponse
+          = await client.getTasks({ cursor, limit: 200 });
+        tasks.push(...response.results);
+        cursor = response.nextCursor;
+      } while (cursor !== null);
+    } catch (error) {
+      throw this.mapApiError(error, userId);
+    }
 
     return tasks;
   }
@@ -327,6 +334,7 @@ export class TodoistApiClient {
    * @param api optional pre-fetched TodoistApi instance
    * @returns the created task
    * @throws {OAuthError} if no valid access token is found for the user
+   * @throws {UnauthorizedError} if the token is rejected by Todoist
    * @throws {TodoistRequestError} if the API request fails
    */
   public async quickAddTask(
@@ -335,7 +343,11 @@ export class TodoistApiClient {
     api?: TodoistApi,
   ): Promise<Task> {
     const client = api ?? await this.getUserApi(userId);
-    return client.quickAddTask(args);
+    try {
+      return await client.quickAddTask(args);
+    } catch (error) {
+      throw this.mapApiError(error, userId);
+    }
   }
 
   /**
@@ -398,8 +410,9 @@ export class TodoistApiClient {
    * @returns a Date at local midnight, or null when the task has no due date
    */
   public static getTaskDueDate(task: Task): Date | null {
-    if (!task.due?.date)
+    if (!task.due?.date) {
       return null;
+    }
     const [year, month, day] = task.due.date.slice(0, 10).split("-").map(Number);
     return new Date(year, month - 1, day);
   }
@@ -529,7 +542,7 @@ export class TodoistApiClient {
 
   /**
    * Maps known Todoist API errors to domain-specific error types.
-   * - HTTP 401 : OAuthError (token is invalid or revoked; the cached
+   * - HTTP 401 : UnauthorizedError (token is invalid or revoked; the cached
    *   token is also cleared from Redis)
    * - HTTP 404 : TaskNotFoundError
    *
@@ -538,16 +551,20 @@ export class TodoistApiClient {
    * TodoistRequestError is re-thrown unchanged.
    *
    * Re-throws the original error if it doesn't match any known pattern.
+   *
+   * @param error the catched error
+   * @param userId the user ID
+   * @param taskId optional task ID for 404 mapping
    */
-  private mapApiError(error: unknown, userId: string, taskId: string): Error {
+  private mapApiError(error: unknown, userId: string, taskId?: string): Error {
     if (error instanceof TodoistRequestError) {
       if (error.httpStatusCode === 401) {
         void this.redisService?.delete(`tickly:access_token:${userId}`);
-        return new OAuthError(
+        return new UnauthorizedError(
           `Todoist access token for user ${userId} is no longer valid.`,
         );
       }
-      if (error.httpStatusCode === 404) {
+      if (error.httpStatusCode === 404 && taskId) {
         return new TaskNotFoundError(taskId);
       }
     }

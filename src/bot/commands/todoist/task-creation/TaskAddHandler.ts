@@ -1,9 +1,15 @@
 import type { TranslationHandler } from "@bot/handlers/TranslationHandler";
+import type { Tickly } from "@bot/Tickly";
 import type { Task, TodoistApi } from "@doist/todoist-api-typescript";
 import type { TodoistApiClient } from "@services/todoist/TodoistApiClient";
-import type { InteractionReplyOptions, Locale, ModalBuilder, ModalSubmitInteraction } from "discord.js";
+import type {
+  InteractionReplyOptions,
+  Locale,
+  ModalBuilder,
+  ModalSubmitInteraction,
+} from "discord.js";
 import type { ProjectOption, TaskAddModalData, TaskAddModalPrefill } from "./TaskAddModal";
-import { Tickly } from "@bot/Tickly";
+import { formatDueDate, truncateTaskName } from "@bot/utils/taskFormat";
 import { OAuthError } from "@services/todoist/errors/OAuthError";
 import { TaskNotFoundError } from "@services/todoist/errors/TaskNotFoundError";
 import { DueStringSelectionOptions } from "@services/todoist/TodoistApiClient";
@@ -103,11 +109,16 @@ export class TaskAddHandler {
     } catch (error) {
       const errorCode = generateErrorCode();
       displayDetailedError("Error fetching Todoist projects", error, errorCode);
+      const baseMessage = this.translationHandler.translateCommon(
+        language,
+        "add-task.projects-fetch-error",
+        { errorCode },
+      );
       await interaction.reply({
-        content: this.translationHandler.translateCommon(
+        content: await this.client.appendUnauthorizedHint(
+          error,
+          baseMessage,
           language,
-          "add-task.projects-fetch-error",
-          { errorCode },
         ),
         flags: MessageFlags.Ephemeral,
       });
@@ -185,11 +196,16 @@ export class TaskAddHandler {
     } catch (error) {
       const errorCode = generateErrorCode();
       displayDetailedError("Error creating Todoist task", error, errorCode);
+      const baseMessage = this.translationHandler.translateCommon(
+        language,
+        "add-task.creation-error",
+        { errorCode },
+      );
       await repliable.reply({
-        content: this.translationHandler.translateCommon(
+        content: await this.client.appendUnauthorizedHint(
+          error,
+          baseMessage,
           language,
-          "add-task.creation-error",
-          { errorCode },
         ),
         flags: MessageFlags.Ephemeral,
       });
@@ -217,22 +233,19 @@ export class TaskAddHandler {
     componentIdBuilder: (action: string) => string,
     parentTaskName?: string,
   ): InteractionReplyOptions {
-    const hasDueTime = typeof task.due?.date === "string"
-      && task.due.date.includes("T");
-    const dateDisplay = task.due?.date
-      ? (Tickly.dateStringToDiscordTimestamp(task.due.date, hasDueTime)
-        ?? task.due.string)
-      : this.translationHandler.translateCommon(language, "add-task.success-no-date");
+    const noDateFallback
+      = this.translationHandler.translateCommon(language, "add-task.success-no-date");
+    const dateDisplay = formatDueDate(task, "full", noDateFallback);
 
     const successText = parentTaskName // subtask creation if parent task name
       ? this.translationHandler.translateCommon(language, "add-task.actions.subtask.success", {
-          task: TaskAddHandler.truncateTaskName(task.content),
+          task: truncateTaskName(task.content),
           taskUrl: task.url,
-          parentTask: TaskAddHandler.truncateTaskName(parentTaskName),
+          parentTask: truncateTaskName(parentTaskName),
           date: dateDisplay,
         })
       : this.translationHandler.translateCommon(language, "add-task.success", {
-          task: TaskAddHandler.truncateTaskName(task.content),
+          task: truncateTaskName(task.content),
           taskUrl: task.url,
           project: this.findProjectName(task.projectId)
             || this.translationHandler.translateCommon(language, "add-task.success-no-project"),
@@ -263,7 +276,6 @@ export class TaskAddHandler {
     const taskNameForValue = task.content.length > 50
       ? task.content.substring(0, 50) // truncate to avoid Discord limit
       : task.content;
-
     const actions = [
       { action: TaskAddHandler.ACTION_SUBTASK, key: "subtask" },
       { action: TaskAddHandler.ACTION_EDIT, key: "edit" },
@@ -472,7 +484,7 @@ export class TaskAddHandler {
           content: this.translationHandler.translateCommon(
             language,
             "add-task.actions.edit.success",
-            { task: TaskAddHandler.truncateTaskName(updatedTask.content) },
+            { task: truncateTaskName(updatedTask.content) },
           ),
           flags: MessageFlags.Ephemeral,
         });
@@ -541,20 +553,14 @@ export class TaskAddHandler {
     });
   }
 
-  /** Truncates a task name to 80 characters if needed. */
-  private static truncateTaskName(content: string, maxLength = 80): string {
-    return content.length > maxLength
-      ? content.substring(0, maxLength) + "..."
-      : content;
-  }
-
   /**
    * Converts a task's due date to the corresponding DueStringSelectionOptions value.
    * Returns undefined if the task's due date doesn't match any predefined options.
    */
   private static taskDueDateToSelectionOption(task: Task): DueStringSelectionOptions | undefined {
-    if (!task.due?.date)
+    if (!task.due?.date) {
       return undefined;
+    }
 
     /* Check if the date is today */
     const taskDate = task.due.date.slice(0, 10);
@@ -620,8 +626,9 @@ export class TaskAddHandler {
    * @throws if the API call fails (caller decides how to handle)
    */
   private async loadProjects(api: TodoistApi): Promise<void> {
-    if (this.projectsFetched)
+    if (this.projectsFetched) {
       return;
+    }
     const { results } = await api.getProjects();
     this.projects = results
       .filter(project => !project.isDeleted && !project.isFrozen)

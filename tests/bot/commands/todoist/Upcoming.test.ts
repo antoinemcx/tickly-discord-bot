@@ -55,6 +55,9 @@ describe("Upcoming Command", () => {
         getCommandNames: jest.fn().mockReturnValue({}),
       }),
       getCommandMention: jest.fn().mockResolvedValue("/command"),
+      appendUnauthorizedHint: jest.fn().mockImplementation(
+        async (_error: unknown, baseMessage: string) => baseMessage,
+      ),
       getConfig: jest.fn().mockReturnValue({
         emotes: {
           i: "ℹ️",

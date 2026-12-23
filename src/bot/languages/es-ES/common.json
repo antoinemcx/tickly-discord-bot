@@ -10,7 +10,8 @@
     "unkownCommand": "{{x}} Comando desconocido."
   },
   "session": {
-    "invalid": "{{x}} No has iniciado sesión en una cuenta de Todoist o tu sesión ha expirado.\n> Por favor, inicia sesión de nuevo usando el comando {{loginCommand}}."
+    "invalid": "{{x}} No has iniciado sesión en una cuenta de Todoist o tu sesión ha expirado.\n> Por favor, inicia sesión de nuevo usando el comando {{loginCommand}}.",
+    "unauthorized-hint": "\n> Todoist no te reconoce. Si es necesario, vuelve a iniciar sesión con {{logoutCommand}} y luego {{loginCommand}}."
   },
   "add-task": {
     "modal-title": "Añadir una tarea a Todoist",

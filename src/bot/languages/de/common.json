@@ -10,7 +10,8 @@
     "unkownCommand": "{{x}} Unbekannter Befehl."
   },
   "session": {
-    "invalid": "{{x}} Du bist nicht bei einem Todoist-Konto angemeldet oder deine Sitzung ist abgelaufen.\n> Bitte melde dich erneut mit dem Befehl {{loginCommand}} an."
+    "invalid": "{{x}} Du bist nicht bei einem Todoist-Konto angemeldet oder deine Sitzung ist abgelaufen.\n> Bitte melde dich erneut mit dem Befehl {{loginCommand}} an.",
+    "unauthorized-hint": "\n> Todoist erkennt dich nicht. Falls nötig, melde dich erneut an mit {{logoutCommand}} und dann {{loginCommand}}."
   },
   "add-task": {
     "modal-title": "Aufgabe zu Todoist hinzufügen",

@@ -1,3 +1,4 @@
+import type { Tickly } from "@bot/Tickly";
 import type { RepositoryFactory } from "@database/repositories/RepositoryFactory";
 import type { Task } from "@doist/todoist-api-typescript";
 import type {
@@ -7,7 +8,7 @@ import type {
   MessageComponentInteraction,
 } from "discord.js";
 import type { SlashCommandCategory } from "../core/SlashCommand";
-import { Tickly } from "@bot/Tickly";
+import { formatDueDate, formatTaskInline } from "@bot/utils/taskFormat";
 import { OAuthError } from "@services/todoist/errors/OAuthError";
 import { TodoistApiClient } from "@services/todoist/TodoistApiClient";
 import { displayDetailedError } from "@src/utils/logger";
@@ -34,7 +35,6 @@ export enum UpcomingFilter {
 const PAGE_SIZE = 10;
 const HALF_PAGE_SIZE = PAGE_SIZE / 2;
 const MAX_TASK_COUNT = 200;
-const TASK_TITLE_MAX_LENGTH = 50;
 
 /** Displays upcoming and overdue Todoist tasks with filter tabs and pagination. */
 export default class Upcoming extends SubCommand {
@@ -53,7 +53,8 @@ export default class Upcoming extends SubCommand {
   private static readonly PREV_PAGE_ACTION = "prev_page";
 
   /** Per-user navigation state. Keyed by Discord user ID. */
-  private readonly navigationStates = new Map<string, { filter: UpcomingFilter; page: number }>();
+  private readonly navigationStates
+    = new Map<string, { filter: UpcomingFilter; page: number }>();
 
   constructor(
     client: Tickly,
@@ -65,8 +66,9 @@ export default class Upcoming extends SubCommand {
     super(client, todoistClient, repositories, parentCommandName, parentCommandCategory);
 
     this.onMessageComponent(Upcoming.CHANGE_FILTER_ACTION, async (interaction, language) => {
-      if (!interaction.isStringSelectMenu())
+      if (!interaction.isStringSelectMenu()) {
         return;
+      }
       await interaction.deferUpdate();
       await this.refreshView(interaction, language, interaction.values[0] as UpcomingFilter, 0);
     });
@@ -128,9 +130,13 @@ export default class Upcoming extends SubCommand {
     } catch (error) {
       displayDetailedError("Error in Upcoming execute", error);
       await interaction.editReply({
-        content: this.translate(language, "fetchError", {
-          x: this.client.getConfig().emotes.x,
-        }),
+        content: await this.client.appendUnauthorizedHint(
+          error,
+          this.translate(language, "fetchError", {
+            x: this.client.getConfig().emotes.x,
+          }),
+          language,
+        ),
       });
     }
   }
@@ -378,51 +384,30 @@ export default class Upcoming extends SubCommand {
 
   /** Formats a task with priority/recurring icons, and a date if applicable */
   private formatTask(task: Task, filter: UpcomingFilter): string {
-    const emotes = this.client.getConfig().emotes;
-    const priorityPrefix = task.priority > 1
-      ? emotes.priorities[(5 - task.priority) as keyof typeof emotes.priorities] + " "
-      : "";
-    const raw = task.content.length > TASK_TITLE_MAX_LENGTH
-      ? `${task.content.slice(0, TASK_TITLE_MAX_LENGTH)}…`
-      : task.content;
-
-    const recurringStr = task.due?.isRecurring ? ` ${emotes.recurring}` : "";
-    const dateStr = this.formatDueDate(task, filter);
-    return `- ${priorityPrefix}[${Tickly.escapeMarkdownLinkText(raw)}](${task.url})${recurringStr}${dateStr ? ` · ${dateStr}` : ""}`;
+    const dateStr = this.dueDateByFilter(task, filter);
+    return `- ${formatTaskInline(task, this.client.getConfig().emotes, dateStr)}`;
   }
 
   /**
-   * Formats a due date according to the filter:
-   * - Today: show small date for overdue, time for same-day tasks with time
-   * - Tomorrow: show time for tasks with time
-   * - Other: show small date
+   * Resolves the due date display string for a task according to the active filter.
+   * - Today: short date for overdue tasks, time for same-day tasks with time
+   * - Tomorrow: time for tasks with time
+   * - Other: short date
    */
-  private formatDueDate(task: Task, filter: UpcomingFilter): string | null {
-    if (!task.due)
-      return null;
-    const hasTime = !!task.due.datetime || (task.due.date?.includes("T") ?? false);
-    const src = task.due.datetime ?? task.due.date;
-    if (!src) {
+  private dueDateByFilter(task: Task, filter: UpcomingFilter): string | null {
+    if (!task.due) {
       return null;
     }
-    const timestamp = Math.floor(new Date(src).getTime() / 1000);
-    if (Number.isNaN(timestamp)) {
-      return task.due.string;
-    }
-
     if (filter === UpcomingFilter.Today) {
       const isOverdue
         = (TodoistApiClient.getTaskDueDate(task)?.getTime() ?? Infinity)
           < this.today().getTime();
-
-      if (isOverdue) { // not the same day, we use small date
-        return `<t:${timestamp}:d>`;
-      }
-      return hasTime ? `<t:${timestamp}:t>` : null;
-    } else if (filter === UpcomingFilter.Tomorrow) {
-      return hasTime ? `<t:${timestamp}:t>` : null;
+      return isOverdue ? formatDueDate(task, "date") : formatDueDate(task, "time");
     }
-    return `<t:${timestamp}:d>`; // small date for other filters
+    if (filter === UpcomingFilter.Tomorrow) {
+      return formatDueDate(task, "time");
+    }
+    return formatDueDate(task, "date");
   }
 
   /**
@@ -439,12 +424,13 @@ export default class Upcoming extends SubCommand {
 
     const toFilter = (task: Task): UpcomingFilter => {
       const due = TodoistApiClient.getTaskDueDate(task);
-      if (!due)
+      if (!due) {
         return UpcomingFilter.Upcoming;
-      if (due <= today)
+      } else if (due <= today) {
         return UpcomingFilter.Today;
-      if (due.getTime() === tomorrow.getTime())
+      } else if (due.getTime() === tomorrow.getTime()) {
         return UpcomingFilter.Tomorrow;
+      }
       return due <= weekEnd ? UpcomingFilter.Week : UpcomingFilter.Upcoming;
     };
 

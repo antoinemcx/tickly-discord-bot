@@ -1,10 +1,16 @@
 import type { TodoistApiClient } from "@services/todoist/TodoistApiClient";
 import type { Configuration } from "@src/config";
-import type { PermissionResolvable, WebhookMessageCreateOptions } from "discord.js";
+import type {
+  Locale,
+  PermissionResolvable,
+  WebhookMessageCreateOptions,
+} from "discord.js";
 import type { SlashCommand } from "./commands/core/SlashCommand";
 import type { CommandHandler } from "./handlers/CommandHandler";
 import type { EventHandler } from "./handlers/EventHandler";
 import type { TranslationHandler } from "./handlers/TranslationHandler";
+import { TodoistRequestError } from "@doist/todoist-api-typescript";
+import { UnauthorizedError } from "@services/todoist/errors/UnauthorizedError";
 import { displayCustom, displayInfo, displaySuccess, pink } from "@src/utils/logger";
 
 import {
@@ -220,43 +226,27 @@ export class Tickly extends Client {
   }
 
   /**
-   * Strips inline Markdown link syntax from content and escapes Discord markdown
-   * characters for safe use as masked link text inside Components v2 TextDisplay.
-   *
-   * Backslash escapes are not honored inside masked link text by Discord's
-   * TextDisplay renderer, so `[text](url)` patterns must be stripped first
-   * (link text is kept, URL is discarded) before escaping the remaining chars.
-   *
-   * @param content raw text to escape
-   * @returns content safe to embed inside `[content](url)` in a TextDisplay
+   * Appends a 401 re-authentication hint to `baseMessage` when the error is an
+   * `UnauthorizedError` or a raw `TodoistRequestError` with HTTP 401.
+   * Returns `baseMessage` unchanged for all other error types.
    */
-  public static escapeMarkdownLinkText(content: string): string {
-    const stripped = content.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
-    return stripped
-      .replace(/\\/g, "\\\\")
-      .replace(/\*/g, "\\*")
-      .replace(/_/g, "\\_")
-      .replace(/`/g, "\\`")
-      .replace(/\[/g, "\\[")
-      .replace(/\]/g, "\\]")
-      .replace(/~/g, "\\~");
-  }
-
-  /**
-   * Formats a date string into a Discord timestamp with the short date/time style.
-   * @param dateString the date string to parse (e.g. "2026-05-21")
-   * @param displayTime whether to include the time in the output (defaults to false)
-   * @returns the Discord timestamp string, or null if the date is invalid
-   */
-  public static dateStringToDiscordTimestamp(
-    dateString: string,
-    displayTime: boolean = false,
-  ): string | null {
-    const timestamp = Math.floor(new Date(dateString).getTime() / 1000);
-    if (Number.isNaN(timestamp)) {
-      return null;
+  public async appendUnauthorizedHint(
+    error: unknown,
+    baseMessage: string,
+    language: Locale,
+  ): Promise<string> {
+    const isUnauthorized = error instanceof UnauthorizedError
+      || (error instanceof TodoistRequestError && error.httpStatusCode === 401);
+    if (!isUnauthorized) {
+      return baseMessage;
     }
-    return `<t:${timestamp}:${displayTime ? "f" : "D"}>`;
+    const logoutCommand = await this.getCommandMention("todoist logout");
+    const loginCommand = await this.getCommandMention("todoist login");
+    return baseMessage + this.translationHandler.translateCommon(
+      language,
+      "session.unauthorized-hint",
+      { logoutCommand, loginCommand },
+    );
   }
 
   /**

@@ -10,7 +10,8 @@
     "unkownCommand": "{{x}} Unknown command."
   },
   "session": {
-    "invalid": "{{x}} You are not logged in to a Todoist account or your session has expired.\n> Please log in again using the {{loginCommand}} command."
+    "invalid": "{{x}} You are not logged in to a Todoist account or your session has expired.\n> Please log in again using the {{loginCommand}} command.",
+    "unauthorized-hint": "\n> Todoist doesn't recognize you. If needed, log in again with {{logoutCommand}} then {{loginCommand}}."
   },
   "add-task": {
     "modal-title": "Add a task to Todoist",

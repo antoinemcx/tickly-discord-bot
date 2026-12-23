@@ -41,6 +41,9 @@ describe("TaskAddHandler", () => {
         emotes: { priorities: { 1: "p1", 2: "p2", 3: "p3", 4: "p4" } },
       }),
       getCommandMention: jest.fn().mockResolvedValue("/todoist login"),
+      appendUnauthorizedHint: jest.fn().mockImplementation(
+        async (_error: unknown, baseMessage: string) => baseMessage,
+      ),
     } as unknown as Tickly;
 
     handler = new TaskAddHandler(todoistClientMock, clientMock);
@@ -725,6 +728,9 @@ describe("TaskAddHandler", () => {
         getConfig: jest.fn().mockReturnValue({
           emotes: { priorities: { 1: "p1", 2: "p2", 3: "p3", 4: "p4" } },
         }),
+        appendUnauthorizedHint: jest.fn().mockImplementation(
+          async (_error: unknown, baseMessage: string) => baseMessage,
+        ),
       } as unknown as Tickly;
 
       actionHandler = new TaskAddHandler(todoistClientMock, clientMock);

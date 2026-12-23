@@ -10,7 +10,8 @@
     "unkownCommand": "{{x}} Nieznana komenda."
   },
   "session": {
-    "invalid": "{{x}} Nie jesteś zalogowany do konta Todoist lub Twoja sesja wygasła.\n> Zaloguj się ponownie za pomocą komendy {{loginCommand}}."
+    "invalid": "{{x}} Nie jesteś zalogowany do konta Todoist lub Twoja sesja wygasła.\n> Zaloguj się ponownie za pomocą komendy {{loginCommand}}.",
+    "unauthorized-hint": "\n> Todoist nie rozpoznaje Cię. Jeśli to konieczne, zaloguj się ponownie: {{logoutCommand}} a następnie {{loginCommand}}."
   },
   "add-task": {
     "modal-title": "Dodaj zadanie do Todoist",

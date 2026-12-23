@@ -5,10 +5,13 @@ import type { TranslationHandler } from "@bot/handlers/TranslationHandler";
 import type { RepositoryFactory } from "@database/repositories/RepositoryFactory";
 import type { TodoistApiClient } from "@services/todoist/TodoistApiClient";
 import type { Configuration } from "@src/config";
-import type { ApplicationCommand, PermissionResolvable } from "discord.js";
+import type { ApplicationCommand, Locale, PermissionResolvable } from "discord.js";
 import Ping from "@bot/commands/bot/Ping";
 import { Tickly } from "@bot/Tickly";
-import { Events } from "discord.js";
+import { TodoistRequestError } from "@doist/todoist-api-typescript";
+import { OAuthError } from "@services/todoist/errors/OAuthError";
+import { UnauthorizedError } from "@services/todoist/errors/UnauthorizedError";
+import { Locale as DiscordLocale, Events } from "discord.js";
 
 let mockedBot: Tickly;
 let mockedTodoistClient: TodoistApiClient;
@@ -395,60 +398,6 @@ describe("Tickly", () => {
       });
     });
 
-    describe("dateStringToDiscordTimestamp", () => {
-      it("should return a Discord timestamp for a valid date string", () => {
-        // Arrange
-        const dateString = "2026-05-21";
-        const expectedTimestamp = Math.floor(new Date(dateString).getTime() / 1000);
-
-        // Act
-        const result = Tickly.dateStringToDiscordTimestamp(dateString);
-
-        // Assert
-        expect(result).toBe(`<t:${expectedTimestamp}:D>`);
-      });
-
-      it("should return null for an invalid date string", () => {
-        // Act
-        const result = Tickly.dateStringToDiscordTimestamp("not-a-date");
-
-        // Assert
-        expect(result).toBeNull();
-      });
-
-      it("should return null for an empty string", () => {
-        // Act
-        const result = Tickly.dateStringToDiscordTimestamp("");
-
-        // Assert
-        expect(result).toBeNull();
-      });
-
-      it("should handle a full ISO datetime string", () => {
-        // Arrange
-        const dateString = "2026-05-21T14:30:00Z";
-        const expectedTimestamp = Math.floor(new Date(dateString).getTime() / 1000);
-
-        // Act
-        const result = Tickly.dateStringToDiscordTimestamp(dateString);
-
-        // Assert
-        expect(result).toBe(`<t:${expectedTimestamp}:D>`);
-      });
-
-      it("should display time when displayTime is true", () => {
-        // Arrange
-        const dateString = "2026-05-21T14:30:00Z";
-        const expectedTimestamp = Math.floor(new Date(dateString).getTime() / 1000);
-
-        // Act
-        const result = Tickly.dateStringToDiscordTimestamp(dateString, true);
-
-        // Assert
-        expect(result).toBe(`<t:${expectedTimestamp}:f>`);
-      });
-    });
-
     describe("permissionsToText", () => {
       it("should convert permissions to text", () => {
         // Arrange
@@ -460,47 +409,125 @@ describe("Tickly", () => {
         expect(result).toEqual(["Administrator", "ManageMessages"]);
       });
     });
+  });
 
-    describe("escapeMarkdownLinkText", () => {
-      it("should strip inline Markdown link syntax and keep link text", () => {
-        // Act
-        const result = Tickly.escapeMarkdownLinkText("[amcx.fr](https://amcx.fr)");
+  describe("appendUnauthorizedHint", () => {
+    const language = DiscordLocale.EnglishUS;
+    let bot: Tickly;
+    let translateCommonMock: jest.Mock;
+    let getCommandMentionSpy: jest.SpyInstance;
 
-        // Assert
-        expect(result).toBe("amcx.fr");
-      });
+    beforeEach(() => {
+      translateCommonMock = jest.fn().mockImplementation(
+        (_lang: Locale, key: string) => key,
+      );
+      const translationHandler = {
+        setClient: jest.fn(),
+        setup: jest.fn().mockResolvedValue(undefined),
+        translateCommon: translateCommonMock,
+      } as unknown as TranslationHandler;
 
-      it("should escape asterisks, underscores and backticks", () => {
-        // Act
-        const result = Tickly.escapeMarkdownLinkText("**bold** _italic_ `code`");
+      bot = new Tickly(
+        "fakeToken",
+        { defaultLocale: "en-US" } as Configuration,
+        {} as TodoistApiClient,
+        {
+          setClient: jest.fn(),
+          setup: jest.fn().mockResolvedValue(undefined),
+          registerCommands: jest.fn().mockResolvedValue(undefined),
+          getSlashCommands: jest.fn().mockReturnValue(new Map()),
+        } as unknown as CommandHandler,
+        { setClient: jest.fn(), setup: jest.fn() } as unknown as EventHandler,
+        translationHandler,
+      );
+      getCommandMentionSpy = jest.spyOn(bot, "getCommandMention")
+        .mockResolvedValue("/command");
+    });
 
-        // Assert
-        expect(result).toBe("\\*\\*bold\\*\\* \\_italic\\_ \\`code\\`");
-      });
+    it("should return baseMessage unchanged for a generic Error", async () => {
+      // Act
+      const result = await bot.appendUnauthorizedHint(
+        new Error("generic"),
+        "base",
+        language,
+      );
 
-      it("should escape square brackets that are not part of a link", () => {
-        // Act
-        const result = Tickly.escapeMarkdownLinkText("task [label]");
+      // Assert
+      expect(result).toBe("base");
+      expect(getCommandMentionSpy).not.toHaveBeenCalled();
+    });
 
-        // Assert
-        expect(result).toBe("task \\[label\\]");
-      });
+    it("should return baseMessage unchanged for a plain OAuthError", async () => {
+      // Act
+      const result = await bot.appendUnauthorizedHint(
+        new OAuthError("No token"),
+        "base",
+        language,
+      );
 
-      it("should escape backslashes before other characters", () => {
-        // Act
-        const result = Tickly.escapeMarkdownLinkText("path\\to\\file");
+      // Assert
+      expect(result).toBe("base");
+    });
 
-        // Assert
-        expect(result).toBe("path\\\\to\\\\file");
-      });
+    it("should return baseMessage unchanged for a TodoistRequestError with non-401 status", async () => {
+      // Act
+      const result = await bot.appendUnauthorizedHint(
+        new TodoistRequestError("Not found", 404),
+        "base",
+        language,
+      );
 
-      it("should return plain text unchanged", () => {
-        // Act
-        const result = Tickly.escapeMarkdownLinkText("Buy groceries");
+      // Assert
+      expect(result).toBe("base");
+    });
 
-        // Assert
-        expect(result).toBe("Buy groceries");
-      });
+    it("should append the hint for an UnauthorizedError", async () => {
+      // Act
+      const result = await bot.appendUnauthorizedHint(
+        new UnauthorizedError("Token rejected"),
+        "base error",
+        language,
+      );
+
+      // Assert
+      expect(result).toContain("base error");
+      expect(result).toContain("session.unauthorized-hint");
+    });
+
+    it("should append the hint for a TodoistRequestError with status 401", async () => {
+      // Act
+      const result = await bot.appendUnauthorizedHint(
+        new TodoistRequestError("Unauthorized", 401),
+        "base error",
+        language,
+      );
+
+      // Assert
+      expect(result).toContain("base error");
+      expect(result).toContain("session.unauthorized-hint");
+    });
+
+    it("should fetch logout and login command mentions when appending the hint", async () => {
+      // Arrange
+      getCommandMentionSpy
+        .mockResolvedValueOnce("</todoist logout:1>")
+        .mockResolvedValueOnce("</todoist login:2>");
+
+      // Act
+      await bot.appendUnauthorizedHint(
+        new UnauthorizedError("Token rejected"),
+        "base",
+        language,
+      );
+
+      // Assert
+      expect(getCommandMentionSpy).toHaveBeenCalledWith("todoist logout");
+      expect(getCommandMentionSpy).toHaveBeenCalledWith("todoist login");
+      expect(translateCommonMock).toHaveBeenCalledWith(
+        language,
+        "session.unauthorized-hint",
+        { logoutCommand: "</todoist logout:1>", loginCommand: "</todoist login:2>" },
+      );
     });
   });
 

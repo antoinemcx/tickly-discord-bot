@@ -10,7 +10,8 @@
     "unkownCommand": "{{x}} Commande inconnue."
   },
   "session": {
-    "invalid": "{{x}} Vous n'êtes pas connecté à un compte Todoist ou votre session a expiré.\n> Veuillez vous reconnecter en utilisant la commande {{loginCommand}}."
+    "invalid": "{{x}} Vous n'êtes pas connecté à un compte Todoist ou votre session a expiré.\n> Veuillez vous reconnecter en utilisant la commande {{loginCommand}}.",
+    "unauthorized-hint": "\n> Todoist ne vous reconnaît pas. Si besoin, reconnectez-vous avec {{logoutCommand}} puis {{loginCommand}}."
   },
   "add-task": {
     "modal-title": "Ajouter une tâche à Todoist",

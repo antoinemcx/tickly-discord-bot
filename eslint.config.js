@@ -25,6 +25,14 @@ export default antfu(
       "style/function-paren-newline": ["error", "consistent"],
       "prefer-template": "off",
       "test/prefer-lowercase-title": "off",
+      "curly": ["error", "all"],
+      "style/max-len": ["warn", {
+        code: 100,
+        ignoreStrings: true,
+        ignoreTemplateLiterals: true,
+        ignoreUrls: true,
+        ignoreComments: false,
+      }],
     },
   },
   {
